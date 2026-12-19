@@ -219,6 +219,10 @@ el.typingForm.addEventListener('submit', (e) => {
     if (profile) {
       addHistory({ ok: false, score: 0, mode: settings.mode, wrongText: true });
       showResult({ kind: 'denied', title: 'Access denied', sub: 'Those are not the right characters.', score: 0 });
+      clearTyping();
+      renderLive();
+      setNote(DEFAULT_NOTE);
+      return;
     } else {
       const had = enrolSamples.length;
       enrolSamples = [];             // the 3 samples must be 3 consecutive correct entries

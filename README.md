@@ -20,7 +20,7 @@ Script Wars 2026, Task 01 (Easy). Pure vanilla HTML, CSS and JavaScript: no fram
 3. Type it again and press **Enter** to unlock. You get **Unlocked** or **Access denied** with a similarity percentage, and the cadence chart shows each gap: grey = your saved rhythm, blue = this attempt, pink = off beat.
 4. Move the **Tolerance** slider: the attempt on screen is re-judged at once. Switch **Normalized rhythm / Strict ms**. The last 5 attempts are listed on the right. **Reset profile** (click twice) starts over.
 
-Run locally: open `index.html` through any static server (for example `python3 -m http.server`), because `app.js` is an ES module.
+Run locally: open `index.html` directly, or serve the folder with any static server.
 
 ## User stories
 - [x] Enrol a custom passphrase across 3 successful repetitions in a row (a typo starts enrolment again, and a sample fixed with Backspace is not used, because the correction pause would become part of your rhythm); the rhythm profile (average of each gap) is saved in `localStorage` (`cadencelock.profile.v1`). If one of the 3 samples is far off the other two (under 45% alike) it is dropped and you type it once more.
@@ -59,7 +59,7 @@ Run locally: open `index.html` through any static server (for example `python3 -
 In `scoreAttempt` ([app.js](app.js#L73)), Strict ms mode:
 - `deviation = |300 − 200| / 200 = 0.5`, `gapScore = max(0, 1 − 0.5) = 0.5` → that gap scores **50%**. Calling the scorer on just that gap (`window.CadenceLock.scoreAttempt([200], [300], 'strict', 30)` in the console; the UI itself needs a passphrase of 4+ characters) gives similarity 50.
 - At the default tolerance 30%, unlock needs `100 − 30 = 70%` → **Access denied**, and the gap is off beat because `0.5 > 0.30`. Checked in the browser: `CadenceLock.scoreAttempt([200],[300],'strict',30)` returns similarity 50, required 70, unlocked false.
-- The slider **does not change the score**; it changes the bar the score must clear and which gaps count as off beat. At tolerance 50% the requirement drops to 50%, the gap is no longer off beat (`0.5 ≤ 0.5`), and the same attempt unlocks (checked: `scoreAttempt([200],[300],'strict',50).unlocked === true`). Moving the slider re-judges the attempt on screen (`rescoreLast`, [app.js](app.js#L331)).
+- The slider **does not change the score**; it changes the bar the score must clear and which gaps count as off beat. At tolerance 50% the requirement drops to 50%, the gap is no longer off beat (`0.5 ≤ 0.5`), and the same attempt unlocks (checked: `scoreAttempt([200],[300],'strict',50).unlocked === true`). Moving the slider re-judges the attempt on screen (`rescoreLast`, [app.js](app.js#L335)).
 - In Normalized mode the attempt is first scaled by the median of `expected / actual` over all gaps. For a one-gap phrase that ratio is 200/300, the gap becomes 200 ms and scores 100%. In a longer phrase typed at the saved pace, the median ratio stays about 1, so the one slow gap still scores 50% and the other gaps are not affected.
 
 ## Files
