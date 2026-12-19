@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CadenceLock — keystroke rhythm lock</title>
+<meta name="description" content="Unlock with the rhythm of how you type, not only what you type. Pure vanilla HTML, CSS and JavaScript.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23141414'/%3E%3Crect x='7' y='14' width='3' height='10' rx='1.5' fill='%23fff'/%3E%3Crect x='12.5' y='9' width='3' height='15' rx='1.5' fill='%23fff'/%3E%3Crect x='18' y='16' width='3' height='8' rx='1.5' fill='%23fff'/%3E%3Crect x='23.5' y='11' width='3' height='13' rx='1.5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#typing">Skip to the typing field</a>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><rect class="b" x="7" y="14" width="3" height="10" rx="1.5"/><rect class="b" x="12.5" y="9" width="3" height="15" rx="1.5"/><rect class="b" x="18" y="16" width="3" height="8" rx="1.5"/><rect class="b" x="23.5" y="11" width="3" height="13" rx="1.5"/></svg>
+    <div>
+      <h1>CadenceLock</h1>
+      <p class="tag">A lock that checks <em>how</em> you type, not only what.</p>
+    </div>
+  </div>
+  <div class="mode-pill" id="modePill" aria-live="polite">Enrolment</div>
+</header>
+
+<main class="wrap">
+  <section class="card" aria-labelledby="stageTitle">
+    <div class="stage-head">
+      <div>
+        <p class="eyebrow" id="stageEyebrow">Step 1 of 2</p>
+        <h2 id="stageTitle">Teach it your rhythm</h2>
+        <p class="hint" id="stageHint">Type your passphrase 3 times at your natural pace. Press Enter after each one.</p>
+      </div>
+      <ol class="dots" id="dots" aria-label="Enrolment samples"><li></li><li></li><li></li></ol>
+    </div>
+
+    <form id="phraseForm" class="phrase-row" autocomplete="off">
+      <label for="phrase">Passphrase</label>
+      <div class="phrase-box">
+        <input id="phrase" name="phrase" type="text" value="script wars 2026" maxlength="40" spellcheck="false" autocapitalize="off" autocomplete="off">
+        <span class="lockmark" id="phraseLock" hidden>locked while enrolled</span>
+      </div>
+    </form>
+
+    <form id="typingForm" class="typing" autocomplete="off" novalidate>
+      <label for="typing" id="typingLabel">Type: <strong id="targetEcho">script wars 2026</strong></label>
+      <div class="field">
+        <div class="ghost" id="ghost" aria-hidden="true"></div>
+        <input id="typing" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="fieldNote">
+      </div>
+      <div class="field-foot">
+        <p id="fieldNote" class="note" aria-live="polite">Pasting is blocked. Held keys are ignored. Backspace is fine.</p>
+        <div class="actions">
+          <button type="button" class="btn ghost-btn" id="clearBtn">Clear</button>
+          <button type="submit" class="btn primary" id="submitBtn">Enter</button>
+        </div>
+      </div>
+    </form>
+
+    <div class="cadence" aria-labelledby="cadenceTitle">
+      <div class="cadence-head">
+        <h3 id="cadenceTitle">Cadence</h3>
+        <div class="legend"><span class="sw exp"></span>expected <span class="sw act"></span>you <span class="sw bad"></span>off beat</div>
+      </div>
+      <div class="bars" id="bars" role="img" aria-label="Expected and actual gaps between keystrokes"></div>
+      <p class="bars-empty" id="barsEmpty">Bars appear as you type: one pair per gap between two keys.</p>
+    </div>
+
+    <div class="result" id="result" role="status" aria-live="assertive" hidden>
+      <div class="result-icon" id="resultIcon" aria-hidden="true"></div>
+      <div>
+        <p class="result-title" id="resultTitle"></p>
+        <p class="result-sub" id="resultSub"></p>
+      </div>
+      <p class="result-score"><span id="resultScore">0</span><small>% match</small></p>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="card small" aria-labelledby="setTitle">
+      <h3 id="setTitle">Strictness</h3>
+      <label class="slider-label" for="tolerance">Tolerance <output id="tolOut" for="tolerance">35%</output></label>
+      <input type="range" id="tolerance" min="5" max="80" step="1" value="35" aria-describedby="tolNote">
+      <p class="note" id="tolNote">Unlock needs at least <strong id="needOut">65%</strong> match.</p>
+      <fieldset class="seg" aria-label="Scoring mode">
+        <legend>Scoring mode</legend>
+        <label><input type="radio" name="mode" value="normalized" checked><span>Normalized rhythm</span></label>
+        <label><input type="radio" name="mode" value="strict"><span>Strict ms</span></label>
+      </fieldset>
+      <p class="note" id="modeNote">Normalized compares the shape of your rhythm, so typing the whole phrase a bit faster or slower is fine.</p>
+    </section>
+
+    <section class="card small" aria-labelledby="histTitle">
+      <h3 id="histTitle">Last 5 attempts</h3>
+      <ol class="history" id="history"></ol>
+      <p class="note" id="histEmpty">No unlock attempts yet.</p>
+    </section>
+
+    <section class="card small" aria-labelledby="profTitle">
+      <h3 id="profTitle">Profile</h3>
+      <p class="note" id="profileInfo">No rhythm saved yet.</p>
+      <button type="button" class="btn ghost-btn wide" id="resetBtn">Reset profile</button>
+    </section>
+  </aside>
+</main>
+<footer class="foot">Built with vanilla HTML, CSS and JavaScript · timing from <code>performance.now()</code> · profile stays in this browser (localStorage)</footer>
+<script src="app.js" type="module"></script>
+</body>
+</html>
