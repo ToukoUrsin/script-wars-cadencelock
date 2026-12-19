@@ -208,8 +208,8 @@ el.typingForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const phrase = currentPhrase();
   const value = el.typing.value;
-  if (!profile && phrase.length < MIN_PHRASE) {
-    setNote('Pick a passphrase of at least ' + MIN_PHRASE + ' characters.', 'bad');
+  if (!profile && phrase.trim().length < MIN_PHRASE) {
+    setNote('Pick a passphrase of at least ' + MIN_PHRASE + ' characters (not only spaces).', 'bad');
     el.phrase.focus();
     return;
   }
