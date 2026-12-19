@@ -2,6 +2,10 @@
 
 **Live:** https://toukoursin.github.io/script-wars-cadencelock/
 
+![Enrol 3 times, unlock with the same rhythm, then the same words typed at an even speed are denied.](docs/demo.gif)
+
+*Enrol 3 times, unlock with the same rhythm, then the same words typed at an even speed are denied. (recorded from the live site.)*
+
 A lock that checks *how* you type a passphrase, not only *what* you type. You type the passphrase 3 times to teach it your rhythm; after that the same words typed with a different rhythm stay locked.
 
 Script Wars 2026, Task 01 (Easy). Pure vanilla HTML, CSS and JavaScript: no frameworks, no libraries, no build step.
