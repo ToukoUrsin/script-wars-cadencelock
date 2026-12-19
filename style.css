@@ -154,6 +154,8 @@ input[type="range"] { width: 100%; margin: 12px 0 8px; accent-color: var(--accen
   .card { padding: 20px; }
   h2 { font-size: 22px; }
   .stage-head { flex-direction: column-reverse; gap: 8px; }
+  .phrase-row { flex-direction: column; align-items: stretch; gap: 6px; }
+  .phrase-box { min-width: 0; flex-wrap: wrap; }
   .result { grid-template-columns: auto 1fr; }
   .result-score { grid-column: 1 / -1; text-align: left; }
   .result-score small { display: inline; margin-left: 6px; }

@@ -39,6 +39,7 @@ let enrolSamples = [];      // arrays of intervals collected during enrolment
 let stamps = [];            // stamps[i] = performance.now() of the keydown that produced typing.value[i]
 let prevValue = '';         // value at the last 'input' event, used to resync stamps
 let pendingKeyTime = null;  // time of the last printable keydown, consumed by the next 'input' event
+let corrected = false;      // this attempt used Backspace (its rhythm then contains the correction pause)
 let lastResult = null;      // last scored attempt, kept on screen until typing starts again
 
 // ---------- pure helpers (also used in README answers) ----------
@@ -88,7 +89,7 @@ function scoreAttempt(expected, actual, mode, tolerancePct) {
   const similarity = gaps.length ? (gaps.reduce((a, g) => a + g.score, 0) / gaps.length) * 100 : 0;
   const required = 100 - tolerancePct;
   const offBeat = gaps.filter((g) => !g.onBeat).length;
-  const maxOffBeat = Math.floor(gaps.length * MAX_OFF_BEAT_SHARE);
+  const maxOffBeat = gaps.length ? Math.max(1, Math.floor(gaps.length * MAX_OFF_BEAT_SHARE)) : 0;   // short phrases still allow 1
   return { similarity, required, offBeat, maxOffBeat, unlocked: similarity >= required && offBeat <= maxOffBeat, gaps };
 }
 
@@ -111,7 +112,7 @@ el.typing.addEventListener('keydown', (e) => {
     setNote('Held key ignored: press each key once.', 'warn');
     return;
   }
-  const mod = e.ctrlKey || e.metaKey;
+  const mod = (e.ctrlKey || e.metaKey) && !e.getModifierState('AltGraph');   // AltGr characters are normal typing
   if (mod && ['v', 'V', 'z', 'Z', 'y', 'Y', 'x', 'X'].includes(e.key)) {   // paste / undo / redo / cut shortcuts
     e.preventDefault();
     setNote(e.key.toLowerCase() === 'v' ? 'Pasting is blocked: type it.' : 'Use Backspace to correct.', 'warn');
@@ -146,7 +147,7 @@ el.typing.addEventListener('input', () => {
   let prefix = 0;
   const max = Math.min(prevValue.length, value.length);
   while (prefix < max && prevValue[prefix] === value[prefix]) prefix++;
-  if (stamps.length > prefix) stamps.length = prefix;            // Backspace / deleted selection: pop the removed stamps
+  if (stamps.length > prefix) { stamps.length = prefix; corrected = true; }   // Backspace / deleted selection: pop the removed stamps
   const added = value.length - prefix;
   if (added === 1) {
     stamps.push(pendingKeyTime !== null ? pendingKeyTime : performance.now());
@@ -162,6 +163,7 @@ el.typing.addEventListener('input', () => {
 });
 
 function clearTyping() {
+  corrected = false;
   el.typing.value = '';
   prevValue = '';
   stamps = [];
@@ -231,7 +233,15 @@ el.typingForm.addEventListener('submit', (e) => {
     return;
   }
   const intervals = getIntervals(stamps);
+  const wasCorrected = corrected;
   clearTyping();
+  if (!profile && wasCorrected) {
+    // a corrected sample would save the pause spent fixing the typo as part of your rhythm
+    setNote('That sample had a correction, so it was not used: type it once more without Backspace.', 'warn');
+    flash('bad');
+    renderLive();
+    return;
+  }
   if (!profile) enrol(intervals, phrase); else verify(intervals);
 });
 
