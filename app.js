@@ -31,7 +31,7 @@ function isValidProfile(p) {
 // ---------- state ----------
 let profile = load(KEYS.profile, null);
 if (!isValidProfile(profile)) profile = null;
-const settings = Object.assign({ tolerance: 35, mode: 'normalized' }, load(KEYS.settings, {}));
+const settings = Object.assign({ tolerance: 30, mode: 'normalized' }, load(KEYS.settings, {}));
 let history = load(KEYS.history, []);
 if (!Array.isArray(history)) history = [];
 
@@ -56,15 +56,17 @@ function averageProfile(samples) {
 }
 
 // Score one attempt against the saved rhythm.
-// Each gap: deviation = |actual - expected| / expected, gap score = max(0, 1 - deviation).
-// Similarity = average gap score x 100. Unlock when similarity >= 100 - tolerance.
-// A gap is drawn "off beat" when its deviation > tolerance.
-// Normalized mode first rescales the attempt so its total time equals the profile's total time.
+// Each gap: deviation = |actual - expected| / max(expected, 60 ms), gap score = max(0, 1 - deviation).
+// Similarity = average gap score x 100. A gap is "off beat" when its deviation > tolerance.
+// Unlock needs BOTH: similarity >= 100 - tolerance, and at most 20% of the gaps off beat
+// (so typing at an even, rhythm-free speed cannot sneak through on the average).
+// Normalized mode first rescales the attempt by the median per-gap speed ratio.
 function median(values) {
   const s = values.slice().sort((a, b) => a - b);
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
+const MAX_OFF_BEAT_SHARE = 0.2;   // at most 1 in 5 gaps may be off beat
 const MIN_GAP_MS = 60;   // deviation is measured against at least 60 ms, so key-rollover gaps of 2-10 ms are not hypersensitive
 
 function scoreAttempt(expected, actual, mode, tolerancePct) {
@@ -85,7 +87,9 @@ function scoreAttempt(expected, actual, mode, tolerancePct) {
   });
   const similarity = gaps.length ? (gaps.reduce((a, g) => a + g.score, 0) / gaps.length) * 100 : 0;
   const required = 100 - tolerancePct;
-  return { similarity, required, unlocked: similarity >= required, gaps };
+  const offBeat = gaps.filter((g) => !g.onBeat).length;
+  const maxOffBeat = Math.floor(gaps.length * MAX_OFF_BEAT_SHARE);
+  return { similarity, required, offBeat, maxOffBeat, unlocked: similarity >= required && offBeat <= maxOffBeat, gaps };
 }
 
 // ---------- input hygiene ----------
@@ -102,7 +106,7 @@ const DEFAULT_NOTE = 'Pasting is blocked. Held keys are ignored. Backspace is fi
 
 el.typing.addEventListener('keydown', (e) => {
   if (e.isComposing) return;
-  if (e.repeat && e.key !== 'Enter') {            // held-down key: no extra characters, no extra timestamps
+  if (e.repeat) {                                 // held-down key: no extra characters, no extra timestamps, no re-submit
     e.preventDefault();
     setNote('Held key ignored: press each key once.', 'warn');
     return;
@@ -120,7 +124,7 @@ el.typing.addEventListener('keydown', (e) => {
   if (e.key.length === 1 && !mod) {               // printable character (Shift, Alt, Caps are not)
     caretToEnd();
     pendingKeyTime = performance.now();
-    if (lastResult) { lastResult = null; hideResult(); if (profile) { el.modePill.textContent = 'Locked'; el.modePill.dataset.kind = 'locked'; } }
+    if (lastResult || el.modePill.dataset.kind === 'open') { lastResult = null; hideResult(); if (profile) setPill('locked'); }
   }
 });
 
@@ -164,10 +168,15 @@ function clearTyping() {
   pendingKeyTime = null;
 }
 
+function setPill(kind) {
+  el.modePill.textContent = kind === 'open' ? 'Unlocked' : 'Locked';
+  el.modePill.dataset.kind = kind;
+}
 el.clearBtn.addEventListener('click', () => {
   clearTyping();
   lastResult = null;
   hideResult();
+  if (profile) setPill('locked');
   setNote(DEFAULT_NOTE);
   renderLive();
   el.typing.focus();
@@ -266,13 +275,19 @@ function verify(intervals) {
   const off = r.gaps.filter((g) => !g.onBeat).length;
   addHistory({ ok: r.unlocked, score: pct, mode: settings.mode });
   flash(r.unlocked ? 'good' : 'bad');
-  el.modePill.textContent = r.unlocked ? 'Unlocked' : 'Locked';
-  el.modePill.dataset.kind = r.unlocked ? 'open' : 'locked';
+  setPill(r.unlocked ? 'open' : 'locked');
   showResult(r.unlocked
     ? { kind: 'unlocked', title: 'Unlocked', sub: 'Rhythm matches. ' + (off ? off + ' gap' + (off > 1 ? 's' : '') + ' off beat, still within tolerance.' : 'Every gap on beat.'), score: pct }
-    : { kind: 'denied', title: 'Access denied', sub: 'Right text, wrong rhythm. Needed ' + r.required + '%, ' + off + ' gap' + (off === 1 ? '' : 's') + ' off beat.', score: pct });
+    : { kind: 'denied', title: 'Access denied', sub: denyReason(r), score: pct });
   setNote(DEFAULT_NOTE);
   renderLive();
+}
+
+function denyReason(r) {
+  const low = r.similarity < r.required;
+  const many = r.offBeat > r.maxOffBeat;
+  return 'Right text, wrong rhythm: ' + (low ? Math.round(r.similarity) + '% < ' + r.required + '% needed' : '') + (low && many ? ', and ' : '') +
+    (many ? r.offBeat + ' of ' + r.gaps.length + ' gaps off beat (max ' + r.maxOffBeat + ')' : '') + '.';
 }
 
 // ---------- history ----------
@@ -310,9 +325,10 @@ function rescoreLast() {
   lastResult = r;
   const pct = Math.round(r.similarity);
   const off = r.gaps.filter((g) => !g.onBeat).length;
+  setPill(r.unlocked ? 'open' : 'locked');
   showResult(r.unlocked
     ? { kind: 'unlocked', title: 'Would unlock', sub: 'Same attempt, new setting: ' + off + ' gap' + (off === 1 ? '' : 's') + ' off beat.', score: pct }
-    : { kind: 'denied', title: 'Would be denied', sub: 'Same attempt, new setting: needs ' + r.required + '%.', score: pct });
+    : { kind: 'denied', title: 'Would be denied', sub: 'Same attempt, new setting. ' + denyReason(r), score: pct });
   renderLive();
 }
 
@@ -397,16 +413,21 @@ function renderLive() {
   const exp = expectedGaps();
   let gaps;
   if (lastResult && lastResult.gaps && !el.typing.value) {
-    gaps = lastResult.gaps.map((g) => ({ expected: g.expected, actual: g.actual, onBeat: g.onBeat }));
+    // after an attempt, Normalized mode plots the rescaled gaps (what was actually compared)
+    gaps = lastResult.gaps.map((g) => ({ expected: g.expected, actual: settings.mode === 'normalized' && g.adjusted !== undefined ? g.adjusted : g.actual, onBeat: g.onBeat }));
   } else {
+    // Live bars use the same scorer as the verdict (same mode, same 60 ms floor), on the gaps typed so far.
     const live = getIntervals(stamps);
-    const tol = settings.tolerance / 100;
     const n = Math.max(phrase.length - 1, 0);
+    let okCount = 0;
+    while (okCount < live.length && el.typing.value[okCount + 1] === phrase[okCount + 1] && el.typing.value[okCount] === phrase[okCount]) okCount++;
+    const scored = exp && okCount ? scoreAttempt(exp.slice(0, okCount), live.slice(0, okCount), settings.mode, settings.tolerance).gaps : [];
     gaps = [];
     for (let i = 0; i < n; i++) {
       const e = exp ? exp[i] : null;
-      const a = i < live.length && el.typing.value[i + 1] === phrase[i + 1] && el.typing.value[i] === phrase[i] ? live[i] : null;
-      gaps.push({ expected: e, actual: a, onBeat: a === null || e === null || Math.abs(a - e) / Math.max(e, 1) <= tol });
+      const s = scored[i];
+      const a = i < okCount ? (s && settings.mode === 'normalized' ? s.adjusted : live[i]) : null;
+      gaps.push({ expected: e, actual: a, onBeat: !s || s.onBeat });
     }
   }
   drawBars(gaps, phrase);

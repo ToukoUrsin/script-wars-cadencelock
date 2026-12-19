@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CadenceLock — keystroke rhythm lock</title>
 <meta name="description" content="Unlock with the rhythm of how you type, not only what you type. Pure vanilla HTML, CSS and JavaScript.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23141414'/%3E%3Crect x='7' y='14' width='3' height='10' rx='1.5' fill='%23fff'/%3E%3Crect x='12.5' y='9' width='3' height='15' rx='1.5' fill='%23fff'/%3E%3Crect x='18' y='16' width='3' height='8' rx='1.5' fill='%23fff'/%3E%3Crect x='23.5' y='11' width='3' height='13' rx='1.5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%23141414'/%3E%3Crect%20x='7'%20y='14'%20width='3'%20height='10'%20rx='1.5'%20fill='%23fff'/%3E%3Crect%20x='12.5'%20y='9'%20width='3'%20height='15'%20rx='1.5'%20fill='%23fff'/%3E%3Crect%20x='18'%20y='16'%20width='3'%20height='8'%20rx='1.5'%20fill='%23fff'/%3E%3Crect%20x='23.5'%20y='11'%20width='3'%20height='13'%20rx='1.5'%20fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -55,14 +55,14 @@
       </div>
     </form>
 
-    <div class="cadence" aria-labelledby="cadenceTitle">
+    <section class="cadence" aria-labelledby="cadenceTitle">
       <div class="cadence-head">
         <h3 id="cadenceTitle">Cadence</h3>
         <div class="legend"><span class="sw exp"></span>expected <span class="sw act"></span>you <span class="sw bad"></span>off beat</div>
       </div>
       <div class="bars" id="bars" role="img" aria-label="Expected and actual gaps between keystrokes"></div>
       <p class="bars-empty" id="barsEmpty">Bars appear as you type: one pair per gap between two keys.</p>
-    </div>
+    </section>
 
     <div class="result" id="result" role="status" aria-live="assertive" hidden>
       <div class="result-icon" id="resultIcon" aria-hidden="true"></div>
@@ -77,9 +77,9 @@
   <aside class="side">
     <section class="card small" aria-labelledby="setTitle">
       <h3 id="setTitle">Strictness</h3>
-      <label class="slider-label" for="tolerance">Tolerance <output id="tolOut" for="tolerance">35%</output></label>
-      <input type="range" id="tolerance" min="5" max="80" step="1" value="35" aria-describedby="tolNote">
-      <p class="note" id="tolNote">Unlock needs at least <strong id="needOut">65%</strong> match.</p>
+      <div class="slider-label"><label for="tolerance">Tolerance</label> <output id="tolOut" for="tolerance">30%</output></div>
+      <input type="range" id="tolerance" min="5" max="80" step="1" value="30" aria-describedby="tolNote">
+      <p class="note" id="tolNote">Unlock needs at least <strong id="needOut">70%</strong> match, and at most 1 in 5 gaps off beat.</p>
       <fieldset class="seg" aria-label="Scoring mode">
         <legend>Scoring mode</legend>
         <label><input type="radio" name="mode" value="normalized" checked><span>Normalized rhythm</span></label>
