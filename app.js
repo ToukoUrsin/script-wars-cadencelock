@@ -60,17 +60,25 @@ function averageProfile(samples) {
 // Similarity = average gap score x 100. Unlock when similarity >= 100 - tolerance.
 // A gap is drawn "off beat" when its deviation > tolerance.
 // Normalized mode first rescales the attempt so its total time equals the profile's total time.
+function median(values) {
+  const s = values.slice().sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+const MIN_GAP_MS = 60;   // deviation is measured against at least 60 ms, so key-rollover gaps of 2-10 ms are not hypersensitive
+
 function scoreAttempt(expected, actual, mode, tolerancePct) {
   let adjusted = actual.slice();
   if (mode === 'normalized') {
-    const sumE = expected.reduce((a, b) => a + b, 0);
-    const sumA = actual.reduce((a, b) => a + b, 0);
-    const scale = sumA > 0 ? sumE / sumA : 1;
+    // Rescale by the MEDIAN per-gap speed ratio: typing everything 20% faster is forgiven,
+    // but one long hesitation does not drag every other gap off beat.
+    const ratios = expected.map((e, i) => (actual[i] > 0 ? Math.max(e, MIN_GAP_MS) / Math.max(actual[i], MIN_GAP_MS) : 1));
+    const scale = ratios.length ? median(ratios) : 1;
     adjusted = actual.map((a) => a * scale);
   }
   const tol = tolerancePct / 100;
   const gaps = expected.map((e, i) => {
-    const exp = Math.max(e, 1);                 // guard against a 0 ms saved gap
+    const exp = Math.max(e, MIN_GAP_MS);
     const deviation = Math.abs(adjusted[i] - exp) / exp;
     const score = Math.max(0, 1 - deviation);
     return { expected: e, actual: actual[i], adjusted: adjusted[i], deviation, score, onBeat: deviation <= tol };
@@ -168,6 +176,13 @@ el.clearBtn.addEventListener('click', () => {
 // ---------- phrase ----------
 function currentPhrase() { return profile ? profile.phrase : el.phrase.value; }
 
+['paste', 'drop'].forEach((type) => el.phrase.addEventListener(type, (e) => {
+  e.preventDefault();
+  setNote('Type the passphrase, do not paste it.', 'warn');
+}));
+el.phrase.addEventListener('beforeinput', (e) => {
+  if (/^insertFrom(Paste|Drop|Yank)/.test(e.inputType)) e.preventDefault();
+});
 el.phrase.addEventListener('input', () => {
   enrolSamples = [];
   clearTyping();
@@ -194,7 +209,13 @@ el.typingForm.addEventListener('submit', (e) => {
       addHistory({ ok: false, score: 0, mode: settings.mode, wrongText: true });
       showResult({ kind: 'denied', title: 'Access denied', sub: 'Those are not the right characters.', score: 0 });
     } else {
-      setNote('That sample did not match the passphrase, so it was not counted. Try again.', 'bad');
+      const had = enrolSamples.length;
+      enrolSamples = [];             // the 3 samples must be 3 consecutive correct entries
+      lastResult = null;
+      clearTyping();
+      renderAll();
+      setNote(had ? 'Typo: the 3 samples must be in a row, so enrolment starts again (0 of 3).' : 'That did not match the passphrase. Try again.', 'bad');
+      return;
     }
     clearTyping();
     renderLive();
@@ -207,6 +228,20 @@ el.typingForm.addEventListener('submit', (e) => {
 
 function enrol(intervals, phrase) {
   enrolSamples.push(intervals);
+  if (enrolSamples.length === SAMPLES_NEEDED) {
+    // consistency check: each sample must look like the average of the other two
+    const worst = enrolSamples.map((s, k) => {
+      const others = averageProfile(enrolSamples.filter((_, j) => j !== k));
+      return { k, sim: scoreAttempt(others, s, 'strict', 50).similarity };
+    }).sort((a, b) => a.sim - b.sim)[0];
+    if (worst.sim < 45) {
+      enrolSamples.splice(worst.k, 1);
+      setNote('Sample ' + (worst.k + 1) + ' was much slower or faster than the others (' + Math.round(worst.sim) + '% alike), so it was dropped. Type it once more.', 'warn');
+      flash('bad');
+      renderAll();
+      return;
+    }
+  }
   if (enrolSamples.length < SAMPLES_NEEDED) {
     setNote('Sample ' + enrolSamples.length + ' of ' + SAMPLES_NEEDED + ' saved. Again, same pace.', 'good');
     lastResult = { gaps: intervals.map((a, i) => ({ expected: averageProfile(enrolSamples)[i], actual: a, onBeat: true })) };
@@ -309,7 +344,9 @@ el.resetBtn.addEventListener('click', () => {
 
 // ---------- rendering ----------
 function showResult({ kind, title, sub, score }) {
+  const wasHidden = el.result.hidden;
   el.result.hidden = false;
+  if (wasHidden) requestAnimationFrame(() => { const r = el.result.getBoundingClientRect(); if (r.bottom > window.innerHeight) el.result.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
   el.result.dataset.kind = kind;
   el.resultIcon.textContent = kind === 'unlocked' ? '✓' : kind === 'saved' ? '●' : '✕';
   el.resultTitle.textContent = title;
@@ -394,7 +431,7 @@ function drawBars(gaps, phrase) {
     be.className = 'bar exp';
     be.style.setProperty('--h', g.expected === null ? '0' : String(Math.min(g.expected, 1500) / ref));
     const ba = document.createElement('span');
-    ba.className = 'bar act' + (g.actual !== null && !g.onBeat ? ' bad' : '');
+    ba.className = 'bar act' + (g.actual !== null && !g.onBeat ? ' bad' : '') + (g.actual === null ? ' none' : '');
     ba.style.setProperty('--h', g.actual === null ? '0' : String(Math.min(g.actual, 1500) / ref));
     pair.append(be, ba);
     const lab = document.createElement('span');
